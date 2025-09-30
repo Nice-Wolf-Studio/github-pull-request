@@ -67,12 +67,10 @@ while IFS= read -r item; do
     continue
   fi
 
-  gh issue edit "$issue" --repo "$REPO" --add-label codex:in-progress >/dev/null || true
-  gh issue comment "$issue" --repo "$REPO" --body "Wolf run starting (auto)." >/dev/null || true
+  gh issue edit "$issue" --repo "$REPO" --add-label codex:in-progress >/dev/null 2>&1 || true
+  gh issue comment "$issue" --repo "$REPO" --body "Wolf run starting (auto)." >/dev/null 2>&1 || true
 
-  workdir=20 20 12 61 79 80 81 98 33 100 204 250 395 398 399 400 701mktemp -d -t wolf-issue)
-  CLEANUPS+=("")
-  trap '[ -n "${workdir:-}" ] && rm -rf "$workdir" || true' EXIT
+  workdir=$(mktemp -d -t wolf_issue_XXXXXX)
   gh repo clone "$REPO" "$workdir/repo" >/dev/null 2>&1
   pushd "$workdir/repo" >/dev/null
   git checkout -q main 2>/dev/null || git checkout -q -B main
@@ -95,8 +93,10 @@ while IFS= read -r item; do
 
   (cd "$workdir/repo" && if [[ -n "$(git status --porcelain)" ]]; then git add -A && git -c user.name="wolf-bot" -c user.email="bot@users.noreply.github.com" commit -m "wolf: initial work for issue #$issue [skip ci]" && git push origin HEAD || true; fi)
 
-  gh issue edit "$issue" --repo "$REPO" --remove-label codex:in-progress --add-label codex:done >/dev/null || true
-  gh issue comment "$issue" --repo "$REPO" --body "Wolf run completed. Branch: \`$branch\`." >/dev/null || true
+  gh issue edit "$issue" --repo "$REPO" --remove-label codex:in-progress --add-label codex:done >/dev/null 2>&1 || true
+  gh issue comment "$issue" --repo "$REPO" --body "Wolf run completed. Branch: \`$branch\`." >/dev/null 2>&1 || true
+
+  rm -rf "$workdir" 2>/dev/null || true
 
 done <<< "$items"
 

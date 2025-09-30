@@ -72,10 +72,47 @@ save_entry() {
   mv "$tmp" "$STATE_FILE"
 }
 
+# Attempt to verify and resolve an issue created for this task.
+# Strategy:
+# 1) Prefer direct URL/number parsed from agent stdout if present.
+# 2) Otherwise, search by Orchestrator ID in body (with retries for index lag).
+# 3) Fallback to exact title match and pick the most recently created.
 verify_issue() {
-  local id="$1"
-  gh issue list --repo "$REPO" --search "$id" --json number,title,url,state,updatedAt -L 100 2>/dev/null \
-    | jq -c '.[0] // {}'
+  local id="$1" title="$2"
+  local attempts="${VERIFY_ATTEMPTS:-6}"
+  local delay_secs="${VERIFY_DELAY_SECS:-2}"
+
+  # Helper to run a search and extract first matching entry
+  _search() {
+    local query="$1"
+    gh issue list --repo "$REPO" --search "$query" \
+      --json number,title,url,state,createdAt,updatedAt -L 50 2>/dev/null \
+      | jq -c '. // []'
+  }
+
+  # Try searching by ID in body first, then by exact title.
+  for ((i=1;i<=attempts;i++)); do
+    # Search by ID in body
+    local res
+    res=$(_search "in:body \"$id\"")
+    if jq -e 'length > 0' >/dev/null 2>&1 <<<"$res"; then
+      echo "$res" | jq -c '.[0]'
+      return 0
+    fi
+
+    # Fallback: search latest by exact title
+    res=$(_search "in:title \"$title\" state:open")
+    if jq -e 'length > 0' >/dev/null 2>&1 <<<"$res"; then
+      echo "$res" | jq -c 'sort_by(.number) | reverse | .[0]'
+      return 0
+    fi
+
+    # Give GitHub search a moment to index
+    sleep "$delay_secs" || true
+  done
+
+  # Nothing found
+  echo '{}' | jq -c '.'
 }
 
 count=$(jq 'length' "$INPUT")
@@ -115,6 +152,8 @@ Orchestrator-ID: $id"
   fi
 
   resp_id=""
+  created_url=""
+  created_num=""
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "[DRY-RUN] Would invoke $agent to create issue in $REPO"
   else
@@ -127,6 +166,16 @@ Orchestrator-ID: $id"
       echo "$out" >&2
     fi
     resp_id=$(printf '%s' "$out" | sed -n 's/^AGENT_RESPONSE_ID: \(.*\)$/\1/p' | head -n1)
+    # Parse structured helper signals if present
+    created_url=$(printf '%s' "$out" | sed -n 's/^AGENT_CREATED_ISSUE_URL: \(.*\)$/\1/p' | head -n1)
+    created_num=$(printf '%s' "$out" | sed -n 's/^AGENT_CREATED_ISSUE_NUMBER: \(.*\)$/\1/p' | head -n1)
+    # As a best-effort fallback, parse any issue URL echoed by the agent
+    if [[ -z "$created_url" ]]; then
+      created_url=$(printf '%s' "$out" | grep -Eo 'https://github.com/[^ ]+/issues/[0-9]+' | tail -n1 || true)
+    fi
+    if [[ -z "$created_num" && -n "$created_url" ]]; then
+      created_num=$(printf '%s' "$created_url" | sed -n 's#.*/issues/\([0-9][0-9]*\).*#\1#p')
+    fi
     echo "$out" | sed 's/^/[AGENT]/'
   fi
 
@@ -137,15 +186,22 @@ Orchestrator-ID: $id"
 
   if [[ "$DRY_RUN" != "true" ]]; then
     verify_attempted=true
-    info=$(verify_issue "$id")
-    if [[ -n "$info" && "$info" != "{}" ]]; then
+    if [[ -n "$created_num" && -n "$created_url" ]]; then
       verify_failed=false
-      issue_number=$(echo "$info" | jq -r '.number')
-      issue_url=$(echo "$info" | jq -r '.url')
-      echo "[INFO] Verified: issue #$issue_number -> $issue_url"
+      issue_number="$created_num"
+      issue_url="$created_url"
+      echo "[INFO] Resolved via agent output: issue #$issue_number -> $issue_url"
     else
-      echo "[WARN] Verification failed for id=$id"
-      verify_failed=true
+      info=$(verify_issue "$id" "$title")
+      if [[ -n "$info" && "$info" != "{}" ]]; then
+        verify_failed=false
+        issue_number=$(echo "$info" | jq -r '.number')
+        issue_url=$(echo "$info" | jq -r '.url')
+        echo "[INFO] Verified: issue #$issue_number -> $issue_url"
+      else
+        echo "[WARN] Verification failed for id=$id"
+        verify_failed=true
+      fi
     fi
   fi
 

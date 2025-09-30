@@ -44,6 +44,9 @@ elif [[ "$cmd" == "create-issue" ]]; then
   url=$(printf '%s' "$create_out" | grep -Eo 'https://github.com/[^ ]+/issues/[0-9]+' | tail -n1)
   num=$(printf '%s' "$url" | sed -n 's#.*/issues/\([0-9][0-9]*\).*#\1#p')
   echo "[codex-stub] Created issue #$num -> $url"
+  # Structured signals for orchestrator parsing
+  echo "AGENT_CREATED_ISSUE_NUMBER: $num"
+  echo "AGENT_CREATED_ISSUE_URL: $url"
   echo "AGENT_RESPONSE_ID: ${ID:-unknown}"
   exit 0
 else
