@@ -1,0 +1,42 @@
+[
+  {
+    "title": "[P2][B3a] Provider: Yahoo",
+    "description": "Goal: Implement @tjr/provider-yahoo adapter. Branch: phase-2.B3a-provider-yahoo. Start: ~/dev, clone repo, checkout main, pull ff-only, branch off. Deliverables: packages/provider-yahoo with getBars(params:GetBarsParams)->Promise<MarketBar[]>, capabilities() descriptor, parse intraday/daily, aggregate to 10m/4h using @tjr/market-data-core, error handling. ADR: docs/adr/ADR-0201-provider-yahoo.md. Journal: docs/journal/_fragments/2/2.B3a-provider-yahoo.md. Tests: golden fixtures for 1m/5m/60m/1d, aggregation invariants, error cases. Validation: pnpm -w --filter @tjr/provider-yahoo build/test + dev-scripts check:bars --provider yahoo --symbol ES --timeframe 5m --lookback 500 --dry-run. Acceptance: deterministic outputs, no network in CI (fixtures only), clean working tree at push. PR: [P2][B3a][Provider: Yahoo], Fixes #issue, include ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][B3b] Provider: Polygon",
+    "description": "Goal: Implement @tjr/provider-polygon adapter. Branch: phase-2.B3b-provider-polygon. Deliverables: packages/provider-polygon with getBars(), capabilities(), daily+intraday parse, aggregate to 10m/4h. ADR: docs/adr/ADR-0202-provider-polygon.md. Journal: docs/journal/_fragments/2/2.B3b-provider-polygon.md. Tests: golden fixtures for intraday/daily, tolerance checks, rate-limit errors. Validation: pnpm build/test + dev-scripts check:bars --provider polygon --symbol ES --timeframe 5m --lookback 500 --dry-run. Acceptance: deterministic, fixture-backed, no CI network. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][B4] Composite selection policy",
+    "description": "Goal: Implement @tjr/market-data-core composite provider selection. Branch: phase-2.B4-composite-policy. Deliverables: packages/market-data-core/src/composite.ts updated with deterministic provider selection using capabilities.json, freshness TTL, priority override. ADR: docs/adr/ADR-0203-composite-policy.md. Journal: docs/journal/_fragments/2/2.B4-composite-policy.md. Tests: matrix of provider combos, snapshot expected chosen provider, alignment invariants. Validation: pnpm build/test + dev-scripts check:bars with multiple providers. Acceptance: reproducible selection, logs include reason. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][C3] Bars cache",
+    "description": "Goal: Implement @tjr/bars-cache read-through service. Branch: phase-2.C3-bars-cache. Deliverables: packages/bars-cache with cacheStore, dbCacheStore, service (MarketDataCacheService), CLIs cache:warm, cache:backfill, cache:verify wired to @tjr/dev-scripts. ADR: docs/adr/ADR-0204-bars-cache.md. Journal: docs/journal/_fragments/2/2.C3-bars-cache.md. Tests: revision field handling, merge by providerPriority, late correction update, sqlite persistence. Validation: pnpm build/test + dev-scripts cache:warm --symbol ES --timeframe 5m --lookback 500. Acceptance: deterministic cache merges, no stale data leaks. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][C1-ext] DB migrations for cache",
+    "description": "Goal: Extend @tjr/db-simple with migrations for bars_cache. Branch: phase-2.C1-ext-db-migrations. Deliverables: migration SQL file creating bars_cache table, migration CLI usage doc, rollback script. ADR: docs/adr/ADR-0205-db-migrations-bars-cache.md. Journal: docs/journal/_fragments/2/2.C1-ext-db-migrations.md. Tests: apply migration on sqlite, rollback test, schema verification. Validation: pnpm build/test @tjr/db-simple + run migrate, inspect schema. Acceptance: migration reproducible, idempotent. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][E1] Discord bot core",
+    "description": "Goal: Implement @tjr/discord-bot-core with command schema + registrar. Branch: phase-2.E1-discord-core. Deliverables: packages/discord-bot-core with CommandHandler, CommandRegistrar CLI, schema for /health, /daily. ADR: docs/adr/ADR-0206-discord-core.md. Journal: docs/journal/_fragments/2/2.E1-discord-core.md. Tests: snapshot of manifest, dry-run register diff, handler test for /health and /daily stubs. Validation: pnpm build/test + dev-scripts commands:diff --dry-run. Acceptance: idempotent registrar, deterministic schema. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][G1] Minimal app wiring",
+    "description": "Goal: Wire app with providers+composite+cache+analysis+logger+discord. Branch: phase-2.G1-app-wiring. Deliverables: app/src/start.ts entrypoint printing wiring graph, /health and /daily commands calling analysis-kit via fixtures, logger injected. ADR: docs/adr/ADR-0207-app-wiring.md. Journal: docs/journal/_fragments/2/2.G1-app-wiring.md. Tests: dry-run start logs expected graph, /daily returns fixture bias/profile. Validation: pnpm app:start --dry-run. Acceptance: end-to-end stub working, deterministic logs. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][F0] TJR-Tools skeleton & API",
+    "description": "Goal: Add @tjr/tjr-tools workspace skeleton. Branch: phase-2.F0-tjr-skeleton. Deliverables: packages/tjr-tools with index.ts exporting analyze(input:TJRAnalysisInput,cfg:TJRConfig):TJRResult, dto types from @tjr/contracts, empty confluence stubs. ADR: docs/adr/ADR-0208-tjr-tools-skeleton.md. Journal: docs/journal/_fragments/2/2.F0-tjr-skeleton.md. Tests: unit test returns deterministic empty result with valid shape. Validation: pnpm build/test @tjr/tjr-tools. Acceptance: API surface stable, tests pass. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][F1] TJR-Tools confluences (FVG + Order Block)",
+    "description": "Goal: Implement two TJR confluences in tjr-tools. Branch: phase-2.F1-tjr-confluences. Deliverables: packages/tjr-tools/confluences/fairValueGap.ts, orderBlock.ts, wired into analyze(). ADR: docs/adr/ADR-0209-tjr-confluences.md. Journal: docs/journal/_fragments/2/2.F1-tjr-confluences.md. Tests: golden fixtures for FVG and Order Block detection, determinism checks. Validation: pnpm build/test @tjr/tjr-tools. Acceptance: analyze() returns confluences with score+reason, deterministic. PR with Fixes, ADR, Journal, Output Summary."
+  },
+  {
+    "title": "[P2][G3] Backtesting CLI (v1)",
+    "description": "Goal: Add replay/backtesting CLI. Branch: phase-2.G3-backtesting-cli. Deliverables: dev-scripts/bin/replay-run.ts extended to run analysis-kit+tjr-tools on fixture bars and output metrics JSON/CSV. ADR: docs/adr/ADR-0210-backtesting-cli.md. Journal: docs/journal/_fragments/2/2.G3-backtesting-cli.md. Tests: fixture replays produce deterministic metrics (hit rate, precision). Validation: pnpm dev-scripts replay:run --fixture samples/day.json --modules analysis-kit,tjr-tools --json > out.json. Acceptance: reproducible outputs, metrics stable. PR with Fixes, ADR, Journal, Output Summary."
+  }
+]

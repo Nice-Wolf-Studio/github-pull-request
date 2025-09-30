@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+cmd=${1:-}
+shift || true
+CWD=""
+PROMPT=""
+if [[ "$cmd" == "run" ]]; then
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --cwd) CWD="$2"; shift 2;;
+      --prompt-file) PROMPT="$2"; shift 2;;
+      --non-interactive) shift;;
+      *) shift;;
+    esac
+  done
+  echo "[codex-stub] Running non-interactively in $CWD with prompt=$PROMPT"
+  if [[ -d "$CWD" ]]; then
+    echo "[codex-stub] repo top-level files:"; (cd "$CWD" && ls -1 | head -n 10 || true)
+    sleep 1
+  fi
+  exit 0
+elif [[ "$cmd" == "create-issue" ]]; then
+  REPO=""; TITLE=""; BODY=""; ID=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --repo) REPO="$2"; shift 2;;
+      --title) TITLE="$2"; shift 2;;
+      --body) BODY="$2"; shift 2;;
+      --id) ID="$2"; shift 2;;
+      *) shift;;
+    esac
+  done
+  echo "[codex-stub] Creating issue in $REPO with title='$TITLE'"
+  if [[ -z "$REPO" || -z "$TITLE" ]]; then
+    echo "[codex-stub] Missing repo or title" >&2
+    exit 2
+  fi
+  create_out=$(gh issue create --repo "$REPO" --title "$TITLE" --body "$BODY" 2>&1 || true)
+  if ! printf '%s' "$create_out" | grep -Eo 'https://github.com/[^ ]+/issues/[0-9]+' >/dev/null; then
+    echo "[codex-stub] gh issue create failed" >&2
+    echo "$create_out" >&2
+    exit 1
+  fi
+  url=$(printf '%s' "$create_out" | grep -Eo 'https://github.com/[^ ]+/issues/[0-9]+' | tail -n1)
+  num=$(printf '%s' "$url" | sed -n 's#.*/issues/\([0-9][0-9]*\).*#\1#p')
+  echo "[codex-stub] Created issue #$num -> $url"
+  echo "AGENT_RESPONSE_ID: ${ID:-unknown}"
+  exit 0
+else
+  echo "[codex-stub] Unknown command: $cmd" >&2
+  exit 2
+fi
